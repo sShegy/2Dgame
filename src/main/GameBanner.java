@@ -1,133 +1,72 @@
 package main;
 
-import entity.Player;
-import object.SuperObject;
-import tile.TileManager;
-
+import javax.swing.*;
 import java.awt.*;
-import javax.swing.JPanel;
+import java.awt.event.*;
 
-public class GameBanner extends JPanel implements Runnable{
+public final class GameBanner extends JPanel {
+    private final long seed;
+    private final View view = new View();
+    private Game game;
+    private final Checkpoint slot;
+    private long previous, accumulated;
 
-    //screen setting
-    final  int originalTitle=16;//16x16 tile
-    final  int scale =3;
-    public final  int tileSize=originalTitle*scale;//48*48 tile
-
-    public final int maxScreenRow=12;
-    public final int maxScreenCol=16;
-
-    public final int screenWidth=tileSize*maxScreenCol; //768 pixels
-    public final int screenHeight =tileSize*maxScreenRow;//576 pixels
-
-    //WORLD SETTINGS
-    public final int maxWorldCol=50;
-    public final int maxWorldRow=50;
-    public final int worldWidth=tileSize*maxWorldCol*maxWorldRow;
-    public final int worldHeight=tileSize*maxWorldCol*maxWorldRow;
-
-
-    KeyHadnler keyH=new KeyHadnler();
-
-    //set players default position
-//    int playerX=100;
-//    int playerY =100;
-//    int playerSpeed=4;
-
-    //FPS
-    int FPS=60;
-    //Map
-    TileManager tileMenager=new TileManager(this);
-    //Player
-    public Player player=new Player(this,keyH);
-    //Objects
-    public SuperObject obj[]=new SuperObject[10]; //10 means 10 slots like in minecraft
-    //Time
-    Thread gameThread;
-    //Collison Checeker
-    public CollisionChecker collisionChecker=new CollisionChecker(this);
-
-    public GameBanner()
-    {
-        this.setPreferredSize(new Dimension(screenWidth, screenHeight));
-        this.setBackground(Color.black);
-        this.setDoubleBuffered(true);
-        this.addKeyListener(keyH);
-        this.setFocusable(true);
-    }
-
-
-
-    public void  startGameThread(){
-        gameThread=new Thread(this);
-        gameThread.start();
-    }
-
-//    @Override
-//    public void run() {
-//
-//        double drawInterval=1000000000/FPS; //0.01666 seconds
-//        double nextDrawTime=System.nanoTime()+ drawInterval;
-//
-//        while (gameThread!=null){
-//            //System.out.println("pedja");
-//
-//            update();
-//
-//            repaint();
-//
-//            try {
-//                double remainingTime=nextDrawTime-System.nanoTime();
-//                remainingTime=remainingTime/1000000;
-//
-//                if (remainingTime<0){
-//                    remainingTime=0;
-//                }
-//
-//                Thread.sleep((long) remainingTime);
-//                nextDrawTime+=drawInterval;
-//            } catch (InterruptedException e) {
-//                throw new RuntimeException(e);
-//            }
-//        }
-//    }
-    @Override
-    public void run() {
-
-        double drawInterval=1000000000/FPS; //0.01666 seconds
-        double delta =0;
-        long lastTime=System.nanoTime();
-        long currentTime;
-        long time=0;
-        int drawTime=0;
-
-        while (gameThread!=null){
-            currentTime=System.nanoTime();
-            delta+=(currentTime-lastTime)/drawInterval;
-            time+=(currentTime-lastTime);
-            lastTime=currentTime;
-            if (delta>=1){
-                update();
-                repaint();
-                delta--;
-                drawTime++;
+    public GameBanner(long seed) {
+        this.seed = seed;
+        slot = new Checkpoint(java.nio.file.Path.of(System.getProperty("user.home"),
+                ".dolina", seed + ".sav"));
+        game = slot.load(seed);
+        setPreferredSize(new Dimension(View.W * 3, View.H * 3));
+        setBackground(Color.BLACK);
+        setFocusable(true);
+        addFocusListener(new FocusAdapter() {
+            public void focusLost(FocusEvent event) { game.blur(); }
+        });
+        addKeyListener(new KeyAdapter() {
+            public void keyPressed(KeyEvent event) {
+                int code = event.getKeyCode();
+                if (code == KeyEvent.VK_ENTER && (game.mode == Game.Mode.DEAD || game.mode == Game.Mode.WON)) {
+                    game = game.mode == Game.Mode.DEAD ? slot.load(seed) : new Game(seed);
+                } else if ((code == KeyEvent.VK_F5 || code == KeyEvent.VK_P) && game.mode == Game.Mode.PLAY) {
+                    game.checkpoint = true;
+                } else game.key(code, true);
             }
-            if (time>=1000000000){
-                System.out.printf("FPS:"+drawTime+"\n");
-                drawTime=0;
-                time=0;
-            }
-        }
-    }
-    public void update(){
-        player.update();
-    }
-    public void paintComponent(Graphics g){
-        super.paintComponent(g);
 
-        Graphics2D g2=(Graphics2D)g;
-        tileMenager.draw(g2);
-        player.draw(g2);
-        g2.dispose();
+            public void keyReleased(KeyEvent event) { game.key(event.getKeyCode(), false); }
+        });
+    }
+
+    public void start() {
+        previous = System.nanoTime();
+        new Timer(8, event -> {
+            long now = System.nanoTime();
+            accumulated += Math.min(now - previous, 100_000_000L);
+            previous = now;
+            long step = 1_000_000_000L / 60;
+            if (accumulated < step) return;
+            while (accumulated >= step) {
+                game.update();
+                if (game.checkpoint) {
+                    game.checkpoint = false;
+                    try {
+                        slot.save(game);
+                        game.say(game.notice > 0 ? game.message + "  •  Sačuvano" : "Igra je sačuvana.");
+                    } catch (java.io.IOException error) {
+                        game.say("Greška pri čuvanju pozicije.");
+                    }
+                }
+                accumulated -= step;
+            }
+            repaint();
+        }).start();
+    }
+
+    @Override protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        double scale = Math.min(getWidth() / (double)View.W, getHeight() / (double)View.H);
+        int w = (int)(View.W * scale), h = (int)(View.H * scale);
+        Graphics2D g = (Graphics2D)graphics;
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        g.drawImage(view.render(game), (getWidth() - w) / 2, (getHeight() - h) / 2, w, h, null);
     }
 }
