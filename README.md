@@ -1,6 +1,20 @@
 # Čuvari doline
 
-Pokreni `Pokreni.command` na Macu ili `java -jar Dolina.jar` uz Javu 21 ili noviju.
+## Preuzmi igru
+
+[Najnovije izdanje za preuzimanje](https://github.com/sShegy/2Dgame/releases/latest)
+
+| Sistem | Paket sa ugrađenom Javom | Pokretanje posle raspakivanja |
+| --- | --- | --- |
+| Windows 10/11 x64 | [Windows ZIP](https://github.com/sShegy/2Dgame/releases/latest/download/Dolina-Windows-x64.zip) | Otvori folder Dolina i pokreni Dolina.exe. |
+| Mac sa M čipom | [Mac ZIP](https://github.com/sShegy/2Dgame/releases/latest/download/Dolina-Mac-Apple-Silicon.zip) | Prevuci Dolina.app u Applications i otvori je. |
+| Linux x64 | [Linux arhiva](https://github.com/sShegy/2Dgame/releases/latest/download/Dolina-Linux-x64.tar.gz) | Pokreni `./Dolina/bin/Dolina`. |
+
+Zadrži ceo raspakovani paket na okupu. Na Macu aplikacija nema Apple notarizaciju. Ako macOS blokira otvaranje, posle prvog pokušaja otvori **System Settings → Privacy & Security → Open Anyway**.
+
+Ako već imaš Javu 21 ili noviju, preuzmi [Dolina.jar](https://github.com/sShegy/2Dgame/releases/latest/download/Dolina.jar) i pokreni `java -jar Dolina.jar`.
+
+## Kako se igra
 
 Priđi devojci desno od kuće i pritisni E za lečenje. Levo dole je kovčeg koji povećava broj srca. Na mapi pronađi tri plave rune. Porazi neprijatelje oko svake i pokupi je sa E. Sa tri rune otvori crvenu kapiju na jugoistoku.
 
